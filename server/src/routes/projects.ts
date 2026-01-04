@@ -6,9 +6,11 @@ import { z } from 'zod';
 const router = Router();
 
 // Validation schemas
+const projectStatusEnum = z.enum(['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']);
+
 const createCustomerSchema = z.object({
   name: z.string().min(1).max(255),
-  email: z.string().email().optional(),
+  email: z.email().optional(),
   phone: z.string().max(50).optional(),
 });
 
@@ -16,16 +18,20 @@ const createProjectSchema = z.object({
   customerId: z.string().uuid(),
   name: z.string().min(1).max(255),
   quantity: z.number().int().positive(),
-  deadline: z.string().datetime().optional(),
+  deadline: z.iso.date().optional(),
   notes: z.string().optional(),
 });
 
 const updateProjectSchema = createProjectSchema.partial().omit({ customerId: true });
 
 const createProductionSheetSchema = z.object({
-  projectId: z.string().uuid(),
+  projectId: z.uuid(),
   sheetNumber: z.string().min(1).max(50),
   notes: z.string().optional(),
+});
+
+const projectQueryParamsSchema = z.object({
+  status: projectStatusEnum.optional(),
 });
 
 // ============================================================================
@@ -63,13 +69,13 @@ router.post('/customers', async (req, res, next) => {
 // GET /api/projects - List all projects
 router.get('/', async (req, res, next) => {
   try {
-    const { status } = req.query;
+    const validatedQuery = projectQueryParamsSchema.safeParse(req.query);
 
     let allProjects;
 
-    if (status && typeof status === 'string') {
+    if (validatedQuery.success && validatedQuery.data.status) {
       allProjects = await db.query.projects.findMany({
-        where: eq(projects.status, status),
+        where: eq(projects.status, validatedQuery.data.status),
         with: {
           customer: true,
           productionSheets: {

@@ -24,7 +24,7 @@ const addMachineMaterialSchema = z.object({
 });
 
 const setWorkingHoursSchema = z.object({
-  date: z.string().datetime(),
+  date: z.iso.date(),
   workStart: z.string().regex(/^\d{2}:\d{2}$/),
   workEnd: z.string().regex(/^\d{2}:\d{2}$/),
   isOvertime: z.boolean().optional(),
@@ -32,8 +32,8 @@ const setWorkingHoursSchema = z.object({
 });
 
 const setMaintenanceSchema = z.object({
-  startDate: z.string().datetime(),
-  endDate: z.string().datetime(),
+  startDate: z.iso.date(),
+  endDate: z.iso.date(),
   reason: z.string().optional(),
 });
 
@@ -242,7 +242,7 @@ router.put('/:id/current-schedule', async (req, res, next) => {
     const schema = z.object({
       workStart: z.string().regex(/^\d{2}:\d{2}$/),
       workEnd: z.string().regex(/^\d{2}:\d{2}$/),
-      effectiveFrom: z.string().datetime().optional(),
+      effectiveFrom: z.iso.date().optional(),
     });
 
     const data = schema.parse(req.body);

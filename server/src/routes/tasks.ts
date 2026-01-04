@@ -7,18 +7,22 @@ const router = Router();
 
 // Validation schemas
 const scheduleTaskSchema = z.object({
-  machineId: z.string().uuid(),
-  scheduledStart: z.string().datetime(),
-  scheduledEnd: z.string().datetime(),
+  machineId: z.uuid(),
+  scheduledStart: z.iso.date(),
+  scheduledEnd: z.iso.date(),
   estimatedDuration: z.number().positive().optional(),
 });
 
 const updateTaskStatusSchema = z.object({
   status: z.enum(['PENDING', 'SCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'STOPPED']),
   progress: z.number().int().min(0).max(100).optional(),
-  actualStart: z.string().datetime().optional(),
-  actualEnd: z.string().datetime().optional(),
+  actualStart: z.iso.date().optional(),
+  actualEnd: z.iso.date().optional(),
   stoppedReason: z.string().optional(),
+});
+
+const unscheduleTaskSchema = z.object({
+  reason: z.string().optional(),
 });
 
 const updateTaskSchema = z.object({
@@ -248,7 +252,8 @@ router.post('/:id/schedule', async (req, res, next) => {
 // ============================================================================
 router.post('/:id/unschedule', async (req, res, next) => {
   try {
-    const { reason } = req.body;
+    const data = unscheduleTaskSchema.parse(req.body);
+    const { reason } = data;
 
     // Get current max queue position for this process type
     const task = await db.query.montirTasks.findFirst({
@@ -288,6 +293,9 @@ router.post('/:id/unschedule', async (req, res, next) => {
 
     res.json(updated);
   } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: 'Validation error', details: error.issues });
+    }
     next(error);
   }
 });

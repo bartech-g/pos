@@ -6,9 +6,11 @@ import { z } from 'zod';
 const router = Router();
 
 // Validation schemas
+const processTypeEnum = z.enum(['PRINT', 'CUT', 'PRECUT']);
+
 const createMontirSchema = z.object({
-  productionSheetId: z.string().uuid(),
-  materialId: z.string().uuid(),
+  productionSheetId: z.uuid("Invalid production sheet ID format"),
+  materialId: z.uuid("Invalid material ID format"),
   code: z.string().min(1).max(100),
   name: z.string().min(1).max(255),
   quantity: z.number().int().positive(),
@@ -17,7 +19,7 @@ const createMontirSchema = z.object({
   notes: z.string().optional(),
   // Tasks to create with this montir
   tasks: z.array(z.object({
-    processType: z.enum(['PRINT', 'CUT', 'PRECUT']),
+    processType: processTypeEnum,
     quantity: z.number().int().positive(),
     quantityUnit: z.string().min(1).max(50),
   })).optional(),
@@ -28,18 +30,22 @@ const updateMontirSchema = createMontirSchema.partial().omit({
   tasks: true,
 });
 
+const montirQueryParamsSchema = z.object({
+  productionSheetId: z.string().optional(),
+});
+
 // ============================================================================
 // GET /api/montirs - List all montirs (with optional filters)
 // ============================================================================
 router.get('/', async (req, res, next) => {
   try {
-    const { productionSheetId } = req.query;
+    const validatedQuery = montirQueryParamsSchema.safeParse(req.query);
 
     let allMontirs;
 
-    if (productionSheetId && typeof productionSheetId === 'string') {
+    if (validatedQuery.success && validatedQuery.data.productionSheetId) {
       allMontirs = await db.query.montirs.findMany({
-        where: eq(montirs.productionSheetId, productionSheetId),
+        where: eq(montirs.productionSheetId, validatedQuery.data.productionSheetId),
         with: {
           material: true,
           tasks: true,

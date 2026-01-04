@@ -6,9 +6,11 @@ import { z } from 'zod';
 const router = Router();
 
 // Validation schemas
+const materialTypeEnum = z.enum(['SHEET', 'ROLL', 'VINYL', 'PLASTIC', 'OTHER']);
+
 const createMaterialSchema = z.object({
   name: z.string().min(1).max(255),
-  type: z.enum(['SHEET', 'ROLL', 'VINYL', 'PLASTIC', 'OTHER']),
+  type: materialTypeEnum,
   width: z.number().int().positive(),
   height: z.number().int().positive(),
   description: z.string().optional(),
@@ -16,18 +18,22 @@ const createMaterialSchema = z.object({
 
 const updateMaterialSchema = createMaterialSchema.partial();
 
+const queryParamsSchema = z.object({
+  type: materialTypeEnum.optional(),
+});
+
 // ============================================================================
 // GET /api/materials - List all materials
 // ============================================================================
 router.get('/', async (req, res, next) => {
   try {
-    const { type } = req.query;
+    const validatedQuery = queryParamsSchema.safeParse(req.query);
 
     let allMaterials;
 
-    if (type && typeof type === 'string') {
+    if (validatedQuery.success && validatedQuery.data.type) {
       allMaterials = await db.query.materials.findMany({
-        where: eq(materials.type, type as any),
+        where: eq(materials.type, validatedQuery.data.type),
         orderBy: (materials, { asc }) => [asc(materials.name)],
       });
     } else {
